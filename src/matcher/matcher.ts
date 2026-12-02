@@ -90,13 +90,18 @@ export class Matcher {
 
   async reply(b: Business, state: ConversationState, message: string, now: Date): Promise<Reply> {
     const k = await this.knowledge(b);
-    const words = correct(tokenize(normalize(message)), k.vocab);
+    const typed = tokenize(normalize(message));
+    const words = correct(typed, k.vocab);
 
-    const talk = smallTalk(words);
+    // Small talk as typed first: spelling fixes lean on the business's own words, and would turn
+    // a café's "take care" into "take cake". Then corrected, so "thnks" still counts as thanks.
+    const asTyped = smallTalk(typed);
+    const talk = asTyped.kind ? asTyped : smallTalk(words);
     if (talk.kind) {
       state.pending = undefined;
-      return this.smallTalkReply(talk.kind, b, k);
+      return this.smallTalkReply(talk.kind, b, k, state);
     }
+    state.closing = undefined; // a real question: the chat is going again
 
     const rest = talk.rest;
     const ents = findEntities(rest, b, now, k.idf);
@@ -134,7 +139,7 @@ export class Matcher {
     // 3. Confident, or far ahead of everything else. Unfamiliar words raise the bar.
     const farAhead = top.score >= clarifyAt && lead >= clearLead + this.options.noveltyLead * novelShare;
     if ((top.score >= answerAt && lead >= margin) || farAhead) {
-      return { ...this.answer(top.candidate, b, ents, now, state), ...debug };
+      return { ...this.answer(top.candidate, b, ents, now, state, sentence), ...debug };
     }
     if (top.score >= clarifyAt) return { ...this.clarify(ranked, message, state), ...debug };
 
@@ -232,10 +237,11 @@ export class Matcher {
     };
   }
 
-  private answer(c: Candidate, b: Business, ents: Entities, now: Date, state: ConversationState): Reply {
+  /** `asked`: the message, cleaned up, for answers that depend on how it was asked. */
+  private answer(c: Candidate, b: Business, ents: Entities, now: Date, state: ConversationState, asked = ''): Reply {
     state.lastTopic = { questionId: c.id, entities: ents };
     state.pending = undefined;
-    const r = render(c, b, ents, now);
+    const r = render(c, b, ents, now, asked);
     if (!r) {
       return c.kind === 'offering'
         ? { type: 'handoff', handoff: 'unknown_item', questionId: c.id,
@@ -246,7 +252,18 @@ export class Matcher {
     return { type: r.handoff ? 'handoff' : 'answer', text: r.text, questionId: c.id, handoff: r.handoff, via: r.via };
   }
 
-  private smallTalkReply(kind: SmallTalkKind, b: Business, k: Knowledge): Reply {
+  /**
+   * Small talk by rules. Goodbyes are said once: "thanks" gets "anything else?", and the next thanks
+   * or goodbye gets a goodbye. After that, more thanks, goodbyes and waves get no reply at all.
+   */
+  private smallTalkReply(kind: SmallTalkKind, b: Business, k: Knowledge, state?: ConversationState): Reply {
+    const winding = kind === 'bye' || kind === 'thanks' || kind === 'ack';
+    if (state?.closing === 'done' && (winding || kind === 'empty')) return { type: 'none', text: '', via: 'smalltalk' };
+    if (state) {
+      const sayBye = kind === 'bye' || (winding && state.closing === 'asked');
+      state.closing = sayBye ? 'done' : winding ? 'asked' : undefined;
+      if (sayBye) kind = 'bye';
+    }
     const team = teamOf(b);
     const texts: Record<SmallTalkKind, string> = {
       greeting: b.templates?.greeting ?? `Hi! 👋 Ask me anything about ${b.name}, or tap a question below.`,

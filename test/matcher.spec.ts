@@ -33,9 +33,45 @@ describe('Matcher (word-overlap embedder)', () => {
     it('is honest about being a bot', async () => {
       expect((await ask('am I talking to a bot?')).text).toContain("I'm an automated assistant for Bluebird Café");
     });
+
+    it("takes sign-offs with real words in them as goodbyes, not as questions", async () => {
+      // A client wrote this after a chat, and got the contact details back ("in touch" ~ "get in touch").
+      expect((await ask('okay thanks we will be in touch.')).text).toBe('Thanks for stopping by. Have a lovely day! 👋');
+      for (const text of ["thanks, we'll be in touch", 'talk soon!', 'have a great day', "I'll get back to you", 'take care']) {
+        expect(await matcher.reply(cafe, {}, text, WEDNESDAY), text).toMatchObject({ type: 'answer', via: 'smalltalk' });
+      }
+      // Real questions about getting in touch still get the contact details.
+      expect(await matcher.reply(cafe, {}, 'how can I get in touch?', WEDNESDAY)).toMatchObject({ questionId: 'contact' });
+      expect(await matcher.reply(cafe, {}, "thanks, we'll be in touch. what's your phone number?", WEDNESDAY)).toMatchObject({ questionId: 'contact' });
+    });
+
+    it('says goodbye once, then lets more thanks, goodbyes and waves be', async () => {
+      expect((await ask('thanks!')).text).toBe("You're welcome! Anything else I can help with?");
+      expect((await ask('ok')).text).toBe('Thanks for stopping by. Have a lovely day! 👋');
+      expect(await ask('bye')).toMatchObject({ type: 'none', text: '' });
+      expect(await ask('thank you')).toMatchObject({ type: 'none' });
+      expect(await ask('👋')).toMatchObject({ type: 'none' });
+
+      // A real question, or a new hello, starts the chat again.
+      expect((await ask('how much is a latte')).text).toBe('Latte: £3.40');
+      expect((await ask('bye')).text).toBe('Thanks for stopping by. Have a lovely day! 👋');
+      expect(await ask('bye!')).toMatchObject({ type: 'none' });
+      expect(await ask('hello')).toMatchObject({ type: 'answer', via: 'smalltalk' });
+    });
   });
 
   describe('answers worked out from the owner\'s data', () => {
+    it('says there is no phone number when asked for one, and still gives the other ways to reach them', async () => {
+      const abenezer = demoBusiness('abenezer')!;
+      const r = await ask('do you have a phone number ?', WEDNESDAY, abenezer);
+      expect(r.questionId).toBe('contact');
+      expect(r.text.split('\n')[0]).toBe("No phone number to share here, but here's how to reach Abenezer:");
+      expect(r.text).toContain('🔗 LinkedIn:');
+      expect((await ask('how can I contact you', WEDNESDAY, abenezer)).text.split('\n')[0]).toBe("Here's how to reach Abenezer:");
+      // A business with a phone number just gives it.
+      expect((await ask('what is your phone number')).text).toContain('📞 020 7946 0321');
+    });
+
     it('says when it opens next', async () => {
       const r = await ask('are you open now', new Date('2026-12-02T19:00:00Z'));
       expect(r.text).toMatch(/^We're closed right now\. We open again tomorrow at 7:30 am\./);

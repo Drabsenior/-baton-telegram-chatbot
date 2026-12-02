@@ -20,6 +20,9 @@ export interface Rendered {
   via: 'owner' | 'computed' | 'default';
 }
 
+/** A message asking for a phone number (cleaned up: lowercase, no punctuation). */
+const PHONE = /\b(phone|number|call|mobile|cell|telephone|whatsapp)\b/;
+
 export function teamOf(b: Business): string {
   return b.team ?? 'someone from the team';
 }
@@ -40,12 +43,13 @@ function lines(...parts: Array<string | false | undefined>): string {
  * The answer to one question, from the owner's words or worked out from their
  * data (hours, price list, delivery areas). Null when there is nothing to say yet.
  */
-export function render(c: Candidate, b: Business, e: Entities, now: Date): Rendered | null {
+export function render(c: Candidate, b: Business, e: Entities, now: Date, asked = ''): Rendered | null {
   if (c.custom) return { text: c.custom.answer, via: 'owner' };
   const q = c.bank!;
   const owner = ownerAnswer(b.answers[q.id]);
   const fill = (s: string) => s.replace(/\{team\}/g, teamOf(b)).replace(/\{name\}/g, b.name);
-  const extraHandoff: HandoffReason | undefined = owner?.handoff || q.handoff ? 'needs_person' : undefined;
+  // The owner can switch a question's hand-off off by answering it themselves (handoff: false).
+  const extraHandoff: HandoffReason | undefined = (owner?.handoff ?? q.handoff) ? 'needs_person' : undefined;
 
   const plain = (): Rendered | null => {
     const text = owner?.text ?? (q.defaultAnswer ? fill(q.defaultAnswer) : undefined);
@@ -58,6 +62,8 @@ export function render(c: Candidate, b: Business, e: Entities, now: Date): Rende
       return plain();
 
     case 'human':
+      // Quotes and rates go to a person, unless the owner taught the assistant an answer.
+      if (owner?.text && owner.handoff === false && q.id !== 'talk_to_human') return { text: fill(owner.text), via: 'owner' };
       return {
         text: fill(owner?.text ?? q.defaultAnswer ?? "I'm getting {team} for you."),
         handoff: q.id === 'talk_to_human' ? 'asked_for_person' : 'needs_person',
@@ -153,7 +159,10 @@ export function render(c: Candidate, b: Business, e: Entities, now: Date): Rende
           ].filter((x): x is string => Boolean(x))
         : [];
       if (!found.length) return plain();
-      return { text: lines(`Here's how to reach ${b.team ?? 'us'}:`, ...found, owner?.text), via: 'computed' };
+      // Asked for a phone number there isn't: say so, rather than answer as if they'd asked something else.
+      const noPhone = PHONE.test(asked) && !c?.phone && !c?.whatsapp;
+      const head = noPhone ? `No phone number to share here, but here's how to reach ${b.team ?? 'us'}:` : `Here's how to reach ${b.team ?? 'us'}:`;
+      return { text: lines(head, ...found, owner?.text), via: 'computed' };
     }
   }
 }

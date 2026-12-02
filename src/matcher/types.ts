@@ -21,7 +21,8 @@ export interface ScoreRow {
 }
 
 export interface Reply {
-  type: 'answer' | 'clarify' | 'handoff';
+  /** `none`: nothing to say, because the chat has wound down (goodbyes were said, and this is another one). */
+  type: 'answer' | 'clarify' | 'handoff' | 'none';
   text: string;
   questionId?: string;
   /** Buttons: "Did you mean" choices, or suggestions. */
@@ -40,6 +41,11 @@ export interface ConversationState {
   lastTopic?: { questionId: string; entities: Entities };
   /** The message behind an open "Did you mean", so a tap can teach the bot. */
   pending?: { text: string; questionIds: string[] };
+  /**
+   * How the chat is winding down: `asked` = the bot asked "anything else?", so the next thanks or
+   * goodbye gets a goodbye; `done` = it said goodbye, so more thanks and goodbyes get no reply.
+   */
+  closing?: 'asked' | 'done';
 }
 
 /** The "Something else" button. */

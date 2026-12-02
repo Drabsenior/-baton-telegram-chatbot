@@ -1,5 +1,13 @@
 import { Business } from '../types';
 
+const LINKEDIN = 'https://www.linkedin.com/in/abenezer-maregu-560016236';
+
+/**
+ * A public copy of the résumé (PDF), once it's hosted: ABENEZER_RESUME_URL in .env.
+ * Until then the assistant points to LinkedIn.
+ */
+const resumePdf = process.env.ABENEZER_RESUME_URL?.trim();
+
 /**
  * Abenezer's own portfolio assistant. Everything here comes from his résumé.
  * Questions without an answer yet (rates, process, timelines, support) go to him.
@@ -41,7 +49,7 @@ export const abenezer: Business = {
   ],
   contact: {
     email: 'abenezermaru91@gmail.com',
-    linkedin: 'https://www.linkedin.com/in/abenezer-maregu-560016236',
+    linkedin: LINKEDIN,
     github: 'https://github.com/Drabsenior',
   },
   answers: {
@@ -54,7 +62,13 @@ export const abenezer: Business = {
     open_to_work: 'Yes. Abenezer is open to remote roles, full-time or contract.',
     remote:
       'He is based in Addis Ababa, Ethiopia (UTC+3) and works remotely. His day overlaps fully with European working hours and with US East Coast mornings.',
-    resume: 'His LinkedIn has the full history: https://www.linkedin.com/in/abenezer-maregu-560016236',
+    resume: {
+      text: resumePdf
+        ? `Here's Abenezer's résumé (PDF): ${resumePdf}\nHis full history is on LinkedIn: ${LINKEDIN}`
+        : `His full history is on LinkedIn: ${LINKEDIN}`,
+      // Someone asking for the résumé is probably hiring: tell Abenezer, so he can say hi.
+      handoff: true,
+    },
     experience:
       '7 years shipping mobile, web and backend software to production. B.Sc. in Computer Science (Unity University) and AWS Certified Cloud Practitioner.',
     // Left for Abenezer to answer: rates, timeline, process, maintenance, languages, reviews.

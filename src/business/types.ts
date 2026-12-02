@@ -72,6 +72,8 @@ export interface Business {
   custom?: CustomQa[];
   /** Wordings learned from "Did you mean" taps, by question id. */
   learned?: Record<string, string[]>;
+  /** The owner's Telegram group, where chats appear as topics. */
+  telegram?: { chatId: number };
   /** Questions offered as buttons when a chat starts. */
   quickReplies?: string[];
   templates?: {
