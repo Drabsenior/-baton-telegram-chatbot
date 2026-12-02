@@ -1,6 +1,6 @@
-# Baton
+# Baton (Telegram chatbot)
 
-Website chat that runs on autopilot and hands the conversation to you, like a relay baton.
+A chatbot for your website that answers on autopilot and passes the chat to you in Telegram when a person is needed. You take over, then hand it back, like a relay baton.
 
 Most questions a business gets are the same thirty, worded a hundred ways. Baton answers those from the
 owner's own information, without paying a chat model to do it. A chat model is only for what's left, and a

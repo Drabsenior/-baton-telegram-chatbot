@@ -1,5 +1,5 @@
 {
-  "name": "baton",
+  "name": "baton-telegram-chatbot",
   "version": "0.1.0",
   "private": true,
   "description": "Website chat that runs on autopilot and lands in your Telegram: answers from your own Q&A first, AI only when needed, and you take over with one tap.",
